@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍱 Food Order System</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f5f0eb;
+    color: #24312C;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .container { max-width: 700px; margin: 0 auto; }
+  .card {
+    background: white;
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    border: 1px solid #e8e0d6;
+  }
+  .card h2 { font-size: 20px; margin-bottom: 16px; color: #1F6F5C; }
+  label {
+    display: block;
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 6px;
+    color: #5B6B64;
+  }
+  label .required { color: #B23A48; font-weight: 700; }
+  input, select {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid #e3dccb;
+    border-radius: 10px;
+    font-size: 16px;
+    background: #fbf7ef;
+    margin-bottom: 14px;
+  }
+  .btn {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    background: #1F6F5C;
+    color: white;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .btn:hover { background: #154F42; }
+  .btn:disabled { background: #b9c4be; cursor: not-allowed; }
+  .btn-danger { background: #B23A48; }
+  .btn-danger:hover { background: #8f2c3a; }
+  .btn-sm { width: auto; padding: 10px 20px; }
+  .msg {
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-top: 12px;
+    display: none;
+  }
+  .msg.error { background: #fbe8e9; color: #B23A48; display: block; }
+  .msg.success { background: #e4f3ec; color: #1F6F5C; display: block; }
+  .msg.info { background: #d1ecf1; color: #0c5460; display: block; }
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+  .topbar h1 { font-size: 24px; color: #1F6F5C; }
+  .topbar .admin-btn {
+    padding: 8px 16px;
+    border: 1px solid #ddd;
+    border-radius: 20px;
+    background: white;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .topbar .admin-btn:hover { background: #f0ebe5; }
+  .topbar .admin-btn.logged-in {
+    background: #1F6F5C;
+    color: white;
+    border-color: #1F6F5C;
+  }
+  .hidden { display: none !important; }
+  .set-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .set-option {
+    padding: 16px;
+    border: 2px dashed #e3dccb;
+    border-radius: 12px;
+    text-align: center;
+    cursor: pointer;
+    background: #fbf7ef;
+    transition: all 0.2s;
+  }
+  .set-option:hover { border-color: #1F6F5C; }
+  .set-option.selected {
+    border-color: #1F6F5C;
+    border-style: solid;
+    background: #e4f3ec;
+  }
+  .set-option.soldout {
+    opacity: 0.5;
+    cursor: not-allowed;
+    border-color: #B23A48;
+  }
+  .set-option .letter { font-size: 24px; font-weight: 700; color: #1F6F5C; }
+  .set-option .sub { font-size: 13px; color: #5B6B64; }
+  .set-option .stock { font-size: 13px; font-weight: 600; color: #1F6F5C; }
+  .set-option .stock.soldout-text { color: #B23A48; }
+  .order-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid #eee;
+  }
+  .order-item:last-child { border-bottom: none; }
+  .order-item .name { font-weight: 500; }
+  .order-item .set-badge {
+    background: #1F6F5C;
+    color: white;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+  }
+  .filter-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 12px 0;
+  }
+  .filter-row input, .filter-row select {
+    flex: 1;
+    min-width: 120px;
+    margin-bottom: 0;
+  }
+  .filter-row .btn { flex: 0 0 auto; width: auto; padding: 12px 20px; }
+  .delete-btn {
+    color: #B23A48;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    text-decoration: underline;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .stats .stat {
+    background: #fbf7ef;
+    padding: 12px;
+    border-radius: 10px;
+    text-align: center;
+    border: 1px solid #e3dccb;
+  }
+  .stats .stat .num { font-size: 22px; font-weight: 700; color: #1F6F5C; }
+  .stats .stat .label { font-size: 12px; color: #5B6B64; }
+  @media (max-width: 600px) {
+    .set-options { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr; }
+  }
+  .loading { text-align: center; padding: 30px; color: #999; }
+  .checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .checkbox-label input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: #1F6F5C;
+  }
+  .collected-text { font-size: 13px; color: #999; }
+  .collected-text.done { color: #1F6F5C; font-weight: 600; }
+  .limit-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin: 10px 0;
+  }
+  .limit-row input {
+    margin-bottom: 0;
+    font-size: 18px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .limit-row .limit-item {
+    background: #fbf7ef;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #e3dccb;
+  }
+  .limit-row .limit-item label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #5B6B64;
+    margin-bottom: 4px;
+  }
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-box {
+    background: white;
+    padding: 32px 36px;
+    border-radius: 16px;
+    max-width: 400px;
+    width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  .modal-box h3 {
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: #1F6F5C;
+  }
+  .modal-box p {
+    color: #5B6B64;
+    font-size: 0.9rem;
+    margin-bottom: 18px;
+  }
+  .modal-box input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid #e3dccb;
+    border-radius: 10px;
+    font-size: 1rem;
+    margin-bottom: 14px;
+    background: #fbf7ef;
+  }
+  .modal-box input:focus {
+    border-color: #1F6F5C;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(31, 111, 92, 0.15);
+  }
+  .modal-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+  }
+  .modal-actions button {
+    padding: 10px 24px;
+    border-radius: 10px;
+    border: none;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .modal-actions .btn-cancel {
+    background: #f1f3f4;
+    color: #1e293b;
+  }
+  .modal-actions .btn-cancel:hover { background: #e5e8eb; }
+  .modal-actions .btn-login {
+    background: #1F6F5C;
+    color: white;
+  }
+  .modal-actions .btn-login:hover { background: #154F42; }
+  .modal-error {
+    color: #B23A48;
+    font-size: 0.85rem;
+    margin-top: -8px;
+    margin-bottom: 12px;
+    display: none;
+  }
+  .modal-error.show { display: block; }
+  .online-status {
+    font-size: 12px;
+    color: #999;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .online-status .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .online-status .dot.green { background: #34a853; }
+  .online-status .dot.red { background: #ea4335; }
+  .online-status .dot.yellow { background: #fbbc04; }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div class="topbar">
+  <h1>🍱 Food Order System</h1>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span class="online-status" id="connectionStatus">
+      <span class="dot yellow" id="statusDot"></span>
+      <span id="statusText">Connecting...</span>
+    </span>
+    <button class="admin-btn" id="adminToggle">🔐 Admin</button>
+  </div>
+</div>
+
+<div id="customerView">
+  <div class="card">
+    <h2>📝 Place Your Order</h2>
+    <div id="syncMsg" class="msg info" style="display:block;margin-bottom:12px;">
+      🌐 Live sync · All orders shared
+    </div>
+    <label>Your Name <span class="required">*</span></label>
+    <input type="text" id="nameInput" placeholder="Enter your name">
+    <label>Choose a Set <span class="required">*</span></label>
+    <div class="set-options" id="setContainer">
+      <div class="set-option" data-set="A">
+        <div class="letter">A</div>
+        <div class="sub">Set A</div>
+        <div class="stock" id="stockA">Loading...</div>
+      </div>
+      <div class="set-option" data-set="B">
+        <div class="letter">B</div>
+        <div class="sub">Set B</div>
+        <div class="stock" id="stockB">Loading...</div>
+      </div>
+      <div class="set-option" data-set="C">
+        <div class="letter">C</div>
+        <div class="sub">Set C</div>
+        <div class="stock" id="stockC">Loading...</div>
+      </div>
+    </div>
+    <div id="formMsg" class="msg"></div>
+    <button class="btn" id="submitBtn" disabled>✅ Submit Order</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="adminModal">
+  <div class="modal-box">
+    <h3>🔐 Admin Access</h3>
+    <p>Enter the admin password to manage orders and limits.</p>
+    <input type="password" id="adminPass" placeholder="Enter admin password" autocomplete="off">
+    <div class="modal-error" id="loginError">❌ Incorrect password. Try again.</div>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="modalCancelBtn">Cancel</button>
+      <button class="btn-login" id="adminLoginBtn">Login</button>
+    </div>
+  </div>
+</div>
+
+<div id="adminView" class="hidden">
+  <div class="card">
+    <h2 style="font-size:18px;">📋 All Orders (Shared)</h2>
+    <div class="stats" id="statsRow"></div>
+    <div style="border-top:2px solid #eee;padding-top:12px;margin-top:12px;">
+      <label style="font-size:14px;font-weight:700;color:#1F6F5C;">📊 Daily Limits</label>
+      <div class="limit-row">
+        <div class="limit-item">
+          <label>Set A</label>
+          <input type="number" id="limitA" min="0" value="30">
+        </div>
+        <div class="limit-item">
+          <label>Set B</label>
+          <input type="number" id="limitB" min="0" value="30">
+        </div>
+        <div class="limit-item">
+          <label>Set C</label>
+          <input type="number" id="limitC" min="0" value="30">
+        </div>
+      </div>
+      <button class="btn btn-sm" id="saveLimitsBtn" style="margin-top:8px;">💾 Save Limits</button>
+      <div id="limitsMsg" class="msg"></div>
+    </div>
+    <div class="filter-row">
+      <input type="date" id="dateFilter">
+      <select id="setFilter">
+        <option value="all">All Sets</option>
+        <option value="A">Set A</option>
+        <option value="B">Set B</option>
+        <option value="C">Set C</option>
+      </select>
+      <button class="btn btn-sm" id="applyFilterBtn">Filter</button>
+      <button class="btn btn-sm btn-danger" id="resetAllBtn">🗑️ Reset All</button>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+      <button class="btn btn-sm" id="exportBtn">⬇️ Export CSV</button>
+      <button class="btn btn-sm" id="refreshBtn">🔄 Refresh</button>
+    </div>
+    <div id="ordersList"><div class="loading">Loading orders...</div></div>
+  </div>
+</div>
+
+</div>
+
+<script>
+// ================================================================
+// SUPABASE 配置 - 已填入您的信息
+// ================================================================
+
+const SUPABASE_URL = 'https://feklnaumwiedwouishwu.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZla2xuYXVtd2llZHdvdWlzaHd1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ3NzEwMzEsImV4cCI6MjEwMDM0NzAzMX0.Knreh89PMRuQ5zDvp61_cgLt7ZZIOlg5IxzMq2rJLnA';
+
+const { createClient } = supabase;
+const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const ADMIN_PASSWORD = 'kmsw1234';
+
+let selectedSet = null;
+let adminUnlocked = false;
+let currentOrders = [];
+let currentLimits = { A: 30, B: 30, C: 30 };
+
+// ---------- 工具函数 ----------
+function getTodayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ---------- 状态显示 ----------
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+
+function updateConnectionStatus(connected) {
+  if (connected) {
+    statusDot.className = 'dot green';
+    statusText.textContent = 'Live';
+  } else {
+    statusDot.className = 'dot red';
+    statusText.textContent = 'Offline';
+  }
+}
+
+// ---------- 加载数据 ----------
+async function loadOrders() {
+  try {
+    const { data, error } = await supabaseClient
+      .from('orders')
+      .select('*')
+      .order('created_at', { ascending: false });
+    
+    if (error) throw error;
+    currentOrders = data || [];
+    updateStockDisplay();
+    if (!document.getElementById('adminView').classList.contains('hidden')) {
+      loadAdminData();
+    }
+    updateConnectionStatus(true);
+  } catch (e) {
+    console.error('Load orders error:', e);
+    updateConnectionStatus(false);
+  }
+}
+
+async function loadLimits() {
+  try {
+    const { data, error } = await supabaseClient
+      .from('limits')
+      .select('*')
+      .limit(1);
+    
+    if (error) throw error;
+    if (data && data.length > 0) {
+      const limits = data[0];
+      currentLimits = {
+        A: limits.set_a || 30,
+        B: limits.set_b || 30,
+        C: limits.set_c || 30
+      };
+    }
+    document.getElementById('limitA').value = currentLimits.A;
+    document.getElementById('limitB').value = currentLimits.B;
+    document.getElementById('limitC').value = currentLimits.C;
+    updateStockDisplay();
+  } catch (e) {
+    console.error('Load limits error:', e);
+  }
+}
+
+// ---------- 显示库存 ----------
+function updateStockDisplay() {
+  const today = getTodayStr();
+  const todayOrders = currentOrders.filter(o => o.date === today);
+  
+  const counts = { A: 0, B: 0, C: 0 };
+  todayOrders.forEach(o => {
+    if (counts[o.set] !== undefined) counts[o.set]++;
+  });
+  
+  ['A', 'B', 'C'].forEach(setId => {
+    const remaining = currentLimits[setId] - counts[setId];
+    const el = document.getElementById('stock' + setId);
+    const optionEl = document.querySelector(`.set-option[data-set="${setId}"]`);
+    
+    if (remaining <= 0) {
+      el.textContent = 'Sold Out ❌';
+      el.className = 'stock soldout-text';
+      optionEl.classList.add('soldout');
+    } else {
+      el.textContent = remaining + ' left of ' + currentLimits[setId];
+      el.className = 'stock';
+      optionEl.classList.remove('soldout');
+    }
+  });
+}
+
+// ---------- 顾客下单 ----------
+document.querySelectorAll('.set-option').forEach(el => {
+  el.addEventListener('click', function() {
+    if (this.classList.contains('soldout')) return;
+    document.querySelectorAll('.set-option').forEach(s => s.classList.remove('selected'));
+    this.classList.add('selected');
+    selectedSet = this.dataset.set;
+    validateForm();
+  });
+});
+
+document.getElementById('nameInput').addEventListener('input', validateForm);
+
+function validateForm() {
+  const name = document.getElementById('nameInput').value.trim();
+  document.getElementById('submitBtn').disabled = !(name && selectedSet);
+}
+
+document.getElementById('submitBtn').addEventListener('click', async function() {
+  const btn = this;
+  const msg = document.getElementById('formMsg');
+  msg.className = 'msg';
+  msg.style.display = 'none';
+  
+  const name = document.getElementById('nameInput').value.trim();
+  if (!name || !selectedSet) {
+    msg.className = 'msg error';
+    msg.textContent = 'Please fill in all required fields: Name and Set.';
+    msg.style.display = 'block';
+    return;
+  }
+  
+  // 检查库存
+  const today = getTodayStr();
+  const todayOrders = currentOrders.filter(o => o.date === today);
+  const counts = { A: 0, B: 0, C: 0 };
+  todayOrders.forEach(o => {
+    if (counts[o.set] !== undefined) counts[o.set]++;
+  });
+  
+  if (counts[selectedSet] >= currentLimits[selectedSet]) {
+    msg.className = 'msg error';
+    msg.textContent = 'Sorry, this set is sold out.';
+    msg.style.display = 'block';
+    return;
+  }
+  
+  btn.disabled = true;
+  btn.textContent = 'Submitting...';
+  
+  try {
+    const order = {
+      name: name,
+      set: selectedSet,
+      date: today,
+      collected: false
+    };
+    
+    const { error } = await supabaseClient
+      .from('orders')
+      .insert([order]);
+    
+    if (error) throw error;
+    
+    msg.className = 'msg success';
+    msg.textContent = '✅ Order submitted! (Shared with everyone)';
+    msg.style.display = 'block';
+    
+    document.getElementById('nameInput').value = '';
+    document.querySelectorAll('.set-option').forEach(s => s.classList.remove('selected'));
+    selectedSet = null;
+    validateForm();
+    await loadOrders();
+    
+  } catch (e) {
+    console.error(e);
+    msg.className = 'msg error';
+    msg.textContent = '❌ Error: ' + e.message;
+    msg.style.display = 'block';
+  } finally {
+    btn.textContent = '✅ Submit Order';
+    btn.disabled = false;
+  }
+});
+
+// ---------- Admin ----------
+document.getElementById('adminToggle').addEventListener('click', () => {
+  if (adminUnlocked) {
+    document.getElementById('customerView').classList.toggle('hidden');
+    document.getElementById('adminView').classList.toggle('hidden');
+    if (!document.getElementById('adminView').classList.contains('hidden')) {
+      loadAdminData();
+    }
+  } else {
+    document.getElementById('adminModal').classList.add('active');
+    document.getElementById('adminPass').value = '';
+    document.getElementById('loginError').classList.remove('show');
+    document.getElementById('adminPass').focus();
+  }
+});
+
+document.getElementById('modalCancelBtn').addEventListener('click', () => {
+  document.getElementById('adminModal').classList.remove('active');
+});
+
+document.getElementById('adminModal').addEventListener('click', function(e) {
+  if (e.target === this) this.classList.remove('active');
+});
+
+document.getElementById('adminLoginBtn').addEventListener('click', () => {
+  const pass = document.getElementById('adminPass').value;
+  if (pass === ADMIN_PASSWORD) {
+    adminUnlocked = true;
+    document.getElementById('adminModal').classList.remove('active');
+    document.getElementById('adminToggle').textContent = '👤 Admin';
+    document.getElementById('adminToggle').classList.add('logged-in');
+    document.getElementById('customerView').classList.add('hidden');
+    document.getElementById('adminView').classList.remove('hidden');
+    loadAdminData();
+  } else {
+    document.getElementById('loginError').classList.add('show');
+    document.getElementById('adminPass').value = '';
+    document.getElementById('adminPass').focus();
+  }
+});
+
+document.getElementById('adminPass').addEventListener('keypress', function(e) {
+  if (e.key === 'Enter') document.getElementById('adminLoginBtn').click();
+});
+
+// ---------- 保存限额 ----------
+document.getElementById('saveLimitsBtn').addEventListener('click', async function() {
+  const msg = document.getElementById('limitsMsg');
+  msg.className = 'msg';
+  msg.style.display = 'none';
+  
+  const A = parseInt(document.getElementById('limitA').value) || 0;
+  const B = parseInt(document.getElementById('limitB').value) || 0;
+  const C = parseInt(document.getElementById('limitC').value) || 0;
+  
+  if (A < 0 || B < 0 || C < 0) {
+    msg.className = 'msg error';
+    msg.textContent = 'Please enter valid numbers (0 or more).';
+    msg.style.display = 'block';
+    return;
+  }
+  
+  try {
+    const { error } = await supabaseClient
+      .from('limits')
+      .update({ set_a: A, set_b: B, set_c: C })
+      .eq('id', 1);
+    
+    if (error) throw error;
+    
+    currentLimits = { A, B, C };
+    msg.className = 'msg success';
+    msg.textContent = '✅ Limits saved to cloud!';
+    msg.style.display = 'block';
+    updateStockDisplay();
+  } catch (e) {
+    msg.className = 'msg error';
+    msg.textContent = '❌ Error: ' + e.message;
+    msg.style.display = 'block';
+  }
+});
+
+// ---------- Admin 加载数据 ----------
+function loadAdminData() {
+  const container = document.getElementById('ordersList');
+  container.innerHTML = '<div class="loading">Loading...</div>';
+  
+  const dateFilter = document.getElementById('dateFilter').value || getTodayStr();
+  const setFilter = document.getElementById('setFilter').value;
+  
+  let filtered = currentOrders;
+  if (dateFilter) filtered = filtered.filter(o => o.date === dateFilter);
+  if (setFilter !== 'all') filtered = filtered.filter(o => o.set === setFilter);
+  
+  const stats = document.getElementById('statsRow');
+  stats.innerHTML = '';
+  const counts = { A: 0, B: 0, C: 0 };
+  const collected = { A: 0, B: 0, C: 0 };
+  filtered.forEach(o => {
+    if (counts[o.set] !== undefined) counts[o.set]++;
+    if (o.collected && collected[o.set] !== undefined) collected[o.set]++;
+  });
+  
+  ['A', 'B', 'C'].forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'stat';
+    div.innerHTML = `
+      <div class="num">${counts[s]} / ${currentLimits[s]}</div>
+      <div class="label">Set ${s} (${collected[s]} ✅)</div>
+    `;
+    stats.appendChild(div);
+  });
+  
+  if (filtered.length === 0) {
+    container.innerHTML = '<div style="text-align:center;padding:30px;color:#999;">📭 No orders found</div>';
+    return;
+  }
+  
+  container.innerHTML = filtered.map(o => `
+    <div class="order-item" data-id="${o.id}">
+      <div>
+        <span class="name">${escapeHtml(o.name)}</span>
+        <span class="set-badge">${o.set}</span>
+        <span style="font-size:11px;color:#999;margin-left:6px;">${o.date}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <label class="checkbox-label">
+          <input type="checkbox" ${o.collected ? 'checked' : ''} class="collect-check">
+          <span class="collected-text ${o.collected ? 'done' : ''}">${o.collected ? '✅ Done' : 'Pending'}</span>
+        </label>
+        <button class="delete-btn" data-id="${o.id}">✕</button>
+      </div>
+    </div>
+  `).join('');
+  
+  container.querySelectorAll('.collect-check').forEach(cb => {
+    cb.addEventListener('change', async function() {
+      const item = this.closest('.order-item');
+      const id = item.dataset.id;
+      const checked = this.checked;
+      
+      try {
+        const { error } = await supabaseClient
+          .from('orders')
+          .update({ collected: checked })
+          .eq('id', id);
+        
+        if (error) throw error;
+        
+        const text = item.querySelector('.collected-text');
+        if (checked) {
+          text.textContent = '✅ Done';
+          text.className = 'collected-text done';
+        } else {
+          text.textContent = 'Pending';
+          text.className = 'collected-text';
+        }
+        await loadOrders();
+      } catch (e) {
+        this.checked = !checked;
+        alert('Update failed: ' + e.message);
+      }
+    });
+  });
+  
+  container.querySelectorAll('.delete-btn').forEach(btn => {
+    btn.addEventListener('click', async function() {
+      if (!confirm('Delete this order?')) return;
+      const id = this.dataset.id;
+      try {
+        const { error } = await supabaseClient
+          .from('orders')
+          .delete()
+          .eq('id', id);
+        
+        if (error) throw error;
+        await loadOrders();
+        loadAdminData();
+      } catch (e) {
+        alert('Delete failed: ' + e.message);
+      }
+    });
+  });
+}
+
+// ---------- Reset All ----------
+document.getElementById('resetAllBtn').addEventListener('click', async function() {
+  const date = document.getElementById('dateFilter').value;
+  if (!date) { alert('Select a date first'); return; }
+  if (!confirm('⚠️ Delete ALL orders for ' + date + ' from cloud? This cannot be undone!')) return;
+  
+  const toDelete = currentOrders.filter(o => o.date === date);
+  if (toDelete.length === 0) { alert('No orders for this date'); return; }
+  
+  try {
+    const { error } = await supabaseClient
+      .from('orders')
+      .delete()
+      .eq('date', date);
+    
+    if (error) throw error;
+    alert('✅ Deleted ' + toDelete.length + ' orders from cloud');
+    await loadOrders();
+    loadAdminData();
+  } catch (e) {
+    alert('❌ Error: ' + e.message);
+  }
+});
+
+// ---------- Export CSV ----------
+document.getElementById('exportBtn').addEventListener('click', function() {
+  const dateFilter = document.getElementById('dateFilter').value || getTodayStr();
+  const setFilter = document.getElementById('setFilter').value;
+  
+  let filtered = currentOrders;
+  if (dateFilter) filtered = filtered.filter(o => o.date === dateFilter);
+  if (setFilter !== 'all') filtered = filtered.filter(o => o.set === setFilter);
+  
+  if (filtered.length === 0) { alert('No orders to export'); return; }
+  
+  let csv = 'Name,Set,Date,Collected\n';
+  filtered.forEach(o => {
+    csv += `"${o.name}","${o.set}","${o.date}","${o.collected ? 'Yes' : 'No'}"\n`;
+  });
+  
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'orders_' + (dateFilter || 'all') + '.csv';
+  link.click();
+});
+
+document.getElementById('applyFilterBtn').addEventListener('click', loadAdminData);
+document.getElementById('refreshBtn').addEventListener('click', function() {
+  loadOrders();
+  loadLimits();
+});
+
+// ---------- 初始化 ----------
+document.getElementById('dateFilter').value = getTodayStr();
+
+loadOrders();
+loadLimits();
+
+setInterval(() => {
+  loadOrders();
+  loadLimits();
+}, 15000);
+
+console.log('✅ Supabase connected!');
+console.log('🔑 Admin password: kmsw1234');
+</script>
+</body>
+</html>
